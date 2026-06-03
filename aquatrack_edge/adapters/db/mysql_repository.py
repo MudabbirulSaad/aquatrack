@@ -180,7 +180,7 @@ class MySqlRepository:
         cursor = self.connection.cursor(pymysql.cursors.DictCursor)
         try:
             cursor.execute(
-                'SELECT type, severity, message, DATE_FORMAT(timestamp, "%H:%i:%S") as timestamp '
+                'SELECT type, severity, message, DATE_FORMAT(timestamp, "%%H:%%i:%%S") as timestamp '
                 "FROM incident_logs ORDER BY timestamp DESC LIMIT %s",
                 (limit,),
             )
@@ -192,7 +192,7 @@ class MySqlRepository:
         cursor = self.connection.cursor(pymysql.cursors.DictCursor)
         try:
             cursor.execute(
-                'SELECT temperature, humidity, water_level, DATE_FORMAT(timestamp, "%H:%i:%S") as timestamp '
+                'SELECT temperature, humidity, water_level, DATE_FORMAT(timestamp, "%%H:%%i:%%S") as timestamp '
                 "FROM sensor_logs ORDER BY timestamp DESC LIMIT %s",
                 (limit,),
             )

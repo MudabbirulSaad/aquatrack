@@ -69,14 +69,18 @@ class TelegramCommandBot:
             result = remote_control.handle(chat_id, text)
         except Exception as exc:
             logger.error(f"Telegram command failed: {exc}")
-            result_text = "AquaTrack command failed. Check the edge logs."
+            result_text = "*AquaTrack command failed*\nCheck the edge logs\\."
         else:
             result_text = result.text
         finally:
             if remote_control:
                 remote_control.close()
 
-        await update.message.reply_text(result_text, disable_web_page_preview=True)
+        await update.message.reply_text(
+            result_text,
+            parse_mode="MarkdownV2",
+            disable_web_page_preview=True,
+        )
 
 
 def run_telegram_command_bot() -> None:

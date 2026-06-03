@@ -10,21 +10,7 @@ from aquatrack_edge.domain.settings_changes import describe_settings_changes
 
 PIN_TTL = timedelta(minutes=10)
 DEFAULT_SUMMARY_LIMIT = 5
-HELP_TEXT = "\n".join([
-    "AquaTrack commands:",
-    "/status - live telemetry and alerts",
-    "/settings - current thresholds and mode",
-    "/incidents - latest incident log",
-    "/history - latest telemetry samples",
-    "/manual - enable manual override",
-    "/auto - return to automatic mode",
-    "/led_on or /led_off - manual LED control",
-    "/buzzer_on or /buzzer_off - manual buzzer control",
-    "/set_temp <min> <max> - update safe temperature range",
-    "/set_water <threshold> - update water threshold",
-    "/pin <6 digit pin> - finish admin approval",
-    "/approve <chat id> - primary admin only",
-])
+MARKDOWN_V2_SPECIAL_CHARS = r"_*[]()~`>#+-=|{}.!"
 
 
 @dataclass(frozen=True)
@@ -78,10 +64,10 @@ class RemoteControlApplication:
     def handle(self, chat_id: str, text: str) -> TelegramCommandResult:
         command, args = _split_command(text)
         if not command:
-            return TelegramCommandResult("Send /help for available AquaTrack commands.")
+            return TelegramCommandResult(f"Send {_code('/help')} for available AquaTrack commands\\.")
 
         if command == "/help":
-            return TelegramCommandResult(HELP_TEXT)
+            return TelegramCommandResult(_help_text())
         if command == "/pin":
             return TelegramCommandResult(self._verify_pin(chat_id, args))
         if command == "/approve":
@@ -89,8 +75,11 @@ class RemoteControlApplication:
 
         if not self._is_authorized_admin(chat_id):
             return TelegramCommandResult(
-                "Access denied. Ask the primary admin to approve your Telegram chat ID.\n"
-                f"Your chat ID: {chat_id}"
+                "\n".join([
+                    _heading("Access denied"),
+                    "Ask the primary admin to approve your Telegram chat ID\\.",
+                    _field("Your chat ID", _code(chat_id)),
+                ])
             )
 
         if command == "/status":
@@ -118,20 +107,24 @@ class RemoteControlApplication:
         if command == "/set_water":
             return TelegramCommandResult(self._set_water(args))
 
-        return TelegramCommandResult("Unknown command. Send /help for available AquaTrack commands.")
+        return TelegramCommandResult(f"Unknown command\\. Send {_code('/help')} for available AquaTrack commands\\.")
 
     def close(self) -> None:
         self.repository.close()
 
     def _approve(self, chat_id: str, args: list[str]) -> str:
         if not self._is_primary_admin(chat_id):
-            return "Only the primary admin can approve Telegram admins."
+            return f"{_heading('Approval blocked')}\nOnly the primary admin can approve Telegram admins\\."
         if len(args) != 1 or not _valid_chat_id(args[0]):
-            return "Usage: /approve <chat_id>"
+            return f"{_heading('Usage')}\n{_code('/approve <chat_id>')}"
 
         target_chat_id = args[0]
         if self._is_primary_admin(target_chat_id) or self.repository.is_telegram_admin(target_chat_id):
-            return f"Chat ID {target_chat_id} already has admin access."
+            return "\n".join([
+                _heading("Already approved"),
+                _field("Chat ID", _code(target_chat_id)),
+                "This chat already has admin access\\.",
+            ])
 
         pin = str(100000 + randbelow(900000))
         now = datetime.utcnow()
@@ -143,29 +136,33 @@ class RemoteControlApplication:
             now + PIN_TTL,
         )
         return "\n".join([
-            f"Approval PIN created for chat ID {target_chat_id}.",
-            f"Ask that user to send: /pin {pin}",
-            "PIN expires in 10 minutes.",
+            _heading("Approval PIN created"),
+            _field("Chat ID", _code(target_chat_id)),
+            _field("User command", _code(f"/pin {pin}")),
+            _field("Expires", "10 minutes"),
         ])
 
     def _verify_pin(self, chat_id: str, args: list[str]) -> str:
         if len(args) != 1 or not args[0].isdigit() or len(args[0]) != 6:
-            return "Usage: /pin <6_digit_pin>"
+            return f"{_heading('Usage')}\n{_code('/pin <6_digit_pin>')}"
 
         now = datetime.utcnow()
         approved_by = self.repository.consume_telegram_approval_pin(chat_id, args[0], now)
         if not approved_by:
-            return "PIN is invalid, expired, or was created for a different chat ID."
+            return "\n".join([
+                _heading("PIN rejected"),
+                "PIN is invalid, expired, or was created for a different chat ID\\.",
+            ])
 
         self.repository.add_telegram_admin(chat_id, approved_by)
-        return "Access approved. Send /help for AquaTrack commands."
+        return f"{_heading('Access approved')}\nSend {_code('/help')} for AquaTrack commands\\."
 
     def _status(self) -> str:
         snapshot = self.repository.get_dashboard_snapshot()
         live = snapshot.get("live") or {}
         settings = snapshot.get("settings") or {}
         if not live:
-            return "No telemetry has been recorded yet."
+            return f"{_heading('AquaTrack status')}\nNo telemetry has been recorded yet\\."
 
         temp = _number(live.get("temperature"))
         humidity = _number(live.get("humidity"))
@@ -180,74 +177,77 @@ class RemoteControlApplication:
         water_alert = not water_ok or _below(live.get("water_level"), settings.get("water_threshold"))
 
         return "\n".join([
-            "AquaTrack status",
-            f"Temperature: {temp} C ({temp_min}-{temp_max} C)",
-            f"Humidity: {humidity}%",
-            f"Water level: {water} (threshold {threshold})",
-            f"Mode: {'MANUAL' if manual else 'AUTOMATIC'}",
-            f"DHT: {'OK' if dht_ok else 'FAULT'}",
-            f"Water sensor: {'OK' if water_ok else 'FAULT'}",
-            f"Alerts: {'ACTIVE' if temp_alert or water_alert else 'clear'}",
+            _heading("AquaTrack status"),
+            _field("Temperature", f"{temp} C ({temp_min}-{temp_max} C)"),
+            _field("Humidity", f"{humidity}%"),
+            _field("Water level", f"{water} (threshold {threshold})"),
+            _field("Mode", "MANUAL" if manual else "AUTOMATIC"),
+            _field("DHT", "OK" if dht_ok else "FAULT"),
+            _field("Water sensor", "OK" if water_ok else "FAULT"),
+            _field("Alerts", "ACTIVE" if temp_alert or water_alert else "clear"),
         ])
 
     def _settings(self) -> str:
         settings = self._current_dashboard_settings()
         return "\n".join([
-            "AquaTrack settings",
-            f"Temperature range: {settings.temp_min:g}-{settings.temp_max:g} C",
-            f"Chart range: {settings.chart_min:g}-{settings.chart_max:g} C",
-            f"Water threshold: {settings.water_threshold}",
-            f"Mode: {'MANUAL' if settings.manual_mode else 'AUTOMATIC'}",
-            f"Manual LED: {'ON' if settings.manual_led else 'OFF'}",
-            f"Manual buzzer: {'ON' if settings.manual_buzzer else 'OFF'}",
-            f"DHT status: {'OK' if settings.dht_status else 'FAULT'}",
-            f"Water status: {'OK' if settings.water_status else 'FAULT'}",
+            _heading("AquaTrack settings"),
+            _field("Temperature range", f"{settings.temp_min:g}-{settings.temp_max:g} C"),
+            _field("Chart range", f"{settings.chart_min:g}-{settings.chart_max:g} C"),
+            _field("Water threshold", settings.water_threshold),
+            _field("Mode", "MANUAL" if settings.manual_mode else "AUTOMATIC"),
+            _field("Manual LED", "ON" if settings.manual_led else "OFF"),
+            _field("Manual buzzer", "ON" if settings.manual_buzzer else "OFF"),
+            _field("DHT status", "OK" if settings.dht_status else "FAULT"),
+            _field("Water status", "OK" if settings.water_status else "FAULT"),
         ])
 
     def _incidents(self) -> str:
         incidents = self.repository.get_recent_incidents(DEFAULT_SUMMARY_LIMIT)
         if not incidents:
-            return "No incident logs found."
-        lines = ["Latest incidents"]
+            return f"{_heading('Latest incidents')}\nNo incident logs found\\."
+        lines = [_heading("Latest incidents")]
         for incident in incidents:
             lines.append(
-                f"{incident['timestamp']} [{incident['severity']}] {incident['type']}: {incident['message']}"
+                f"{_code(incident['timestamp'])} "
+                f"{_bold(str(incident['severity']).upper())} "
+                f"{_italic(incident['type'])}: {_escape(incident['message'])}"
             )
         return "\n".join(lines)
 
     def _history(self) -> str:
         history = self.repository.get_recent_history(DEFAULT_SUMMARY_LIMIT)
         if not history:
-            return "No telemetry history found."
-        lines = ["Latest telemetry"]
+            return f"{_heading('Latest telemetry')}\nNo telemetry history found\\."
+        lines = [_heading("Latest telemetry")]
         for sample in history:
             lines.append(
-                f"{sample['timestamp']}: {sample['temperature']} C, "
-                f"{sample['humidity']}%, water {sample['water_level']}"
+                f"{_code(sample['timestamp'])} "
+                f"{_escape(sample['temperature'])} C, "
+                f"{_escape(sample['humidity'])}%, water {_escape(sample['water_level'])}"
             )
         return "\n".join(lines)
 
     def _set_temp(self, args: list[str]) -> str:
         if len(args) != 2:
-            return "Usage: /set_temp <min> <max>"
+            return f"{_heading('Usage')}\n{_code('/set_temp <min> <max>')}"
         try:
             temp_min = float(args[0])
             temp_max = float(args[1])
         except ValueError:
-            return "Temperature values must be numbers."
+            return f"{_heading('Invalid temperature')}\nTemperature values must be numbers\\."
         if temp_min >= temp_max:
-            return "Temperature minimum must be lower than maximum."
+            return f"{_heading('Invalid temperature')}\nTemperature minimum must be lower than maximum\\."
         return self._update_settings(temp_min=temp_min, temp_max=temp_max)
 
     def _set_water(self, args: list[str]) -> str:
         if len(args) != 1:
-            return "Usage: /set_water <threshold>"
+            return f"{_heading('Usage')}\n{_code('/set_water <threshold>')}"
         try:
             threshold = int(args[0])
         except ValueError:
-            return "Water threshold must be an integer."
+            return f"{_heading('Invalid water threshold')}\nWater threshold must be an integer\\."
         if threshold < 0 or threshold > 1023:
-            return "Water threshold must be between 0 and 1023."
+            return f"{_heading('Invalid water threshold')}\nWater threshold must be between 0 and 1023\\."
         return self._update_settings(water_threshold=threshold)
 
     def _update_settings(self, **changes) -> str:
@@ -269,15 +269,17 @@ class RemoteControlApplication:
         messages = describe_settings_changes(previous, next_settings)
         self.repository.append_system_events(messages)
         state = (
-            f"Mode: {'MANUAL' if next_settings.manual_mode else 'AUTOMATIC'}. "
-            f"LED: {'ON' if next_settings.manual_led else 'OFF'}. "
-            f"Buzzer: {'ON' if next_settings.manual_buzzer else 'OFF'}. "
-            f"Temp: {next_settings.temp_min:g}-{next_settings.temp_max:g} C. "
-            f"Water threshold: {next_settings.water_threshold}."
+            "\n".join([
+                _field("Mode", "MANUAL" if next_settings.manual_mode else "AUTOMATIC"),
+                _field("LED", "ON" if next_settings.manual_led else "OFF"),
+                _field("Buzzer", "ON" if next_settings.manual_buzzer else "OFF"),
+                _field("Temperature range", f"{next_settings.temp_min:g}-{next_settings.temp_max:g} C"),
+                _field("Water threshold", next_settings.water_threshold),
+            ])
         )
         if not messages:
-            return f"No settings changed. {state}"
-        return f"Updated. {state}"
+            return f"{_heading('No settings changed')}\n{state}"
+        return f"{_heading('Settings updated')}\n{state}"
 
     def _current_dashboard_settings(self) -> DashboardSettings:
         snapshot = self.repository.get_dashboard_snapshot()
@@ -315,6 +317,69 @@ def _split_command(text: str) -> tuple[str, list[str]]:
 
 def _valid_chat_id(value: str) -> bool:
     return value.lstrip("-").isdigit()
+
+
+def _help_text() -> str:
+    return "\n".join([
+        _heading("AquaTrack commands"),
+        _command_help("/status", "live telemetry and alerts"),
+        _command_help("/settings", "current thresholds and mode"),
+        _command_help("/incidents", "latest incident log"),
+        _command_help("/history", "latest telemetry samples"),
+        _command_help("/manual", "enable manual override"),
+        _command_help("/auto", "return to automatic mode"),
+        _command_help("/led_on", "turn manual LED control on"),
+        _command_help("/led_off", "turn manual LED control off"),
+        _command_help("/buzzer_on", "turn manual buzzer control on"),
+        _command_help("/buzzer_off", "turn manual buzzer control off"),
+        _command_help("/set_temp <min> <max>", "update safe temperature range"),
+        _command_help("/set_water <threshold>", "update water threshold"),
+        _command_help("/pin <6 digit pin>", "finish admin approval"),
+        _command_help("/approve <chat id>", "primary admin only"),
+    ])
+
+
+def _heading(value: str) -> str:
+    return _bold(value)
+
+
+def _command_help(command: str, description: str) -> str:
+    return f"{_code(command)} \\- {_escape(description)}"
+
+
+def _field(label: str, value) -> str:
+    value_text = value if isinstance(value, _DecoratedText) else _escape(value)
+    return f"{_bold(label)}: {value_text}"
+
+
+def _bold(value) -> str:
+    return f"*{_escape(value)}*"
+
+
+def _italic(value) -> str:
+    return f"_{_escape(value)}_"
+
+
+def _code(value) -> "_DecoratedText":
+    text = str(value).replace("\\", "\\\\").replace("`", "\\`")
+    return _DecoratedText(f"`{text}`")
+
+
+def _escape(value) -> str:
+    text = str(value)
+    escaped = []
+    for character in text:
+        if character == "\\":
+            escaped.append("\\\\")
+        elif character in MARKDOWN_V2_SPECIAL_CHARS:
+            escaped.append(f"\\{character}")
+        else:
+            escaped.append(character)
+    return "".join(escaped)
+
+
+class _DecoratedText(str):
+    pass
 
 
 def _number(value) -> str:
