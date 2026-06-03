@@ -17,6 +17,10 @@ def format_command_failure() -> str:
     ])
 
 
+def format_assistant_message(value: str) -> str:
+    return _escape(value)
+
+
 def _format_line(line: RemoteLine) -> str:
     if line.kind == "field":
         label, value = line.values

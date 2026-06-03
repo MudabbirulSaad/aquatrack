@@ -91,6 +91,15 @@ class HttpSettings:
 
 
 @dataclass(frozen=True)
+class AiSettings:
+    enabled: bool
+    groq_api_key: str
+    groq_model: str
+    timeout: float
+    confirmation_ttl_seconds: int
+
+
+@dataclass(frozen=True)
 class Settings:
     database: DatabaseSettings
     serial: SerialSettings
@@ -98,6 +107,7 @@ class Settings:
     telegram: TelegramSettings
     thingspeak: ThingSpeakSettings
     http: HttpSettings
+    ai: AiSettings
 
 
 def load_settings() -> Settings:
@@ -135,5 +145,12 @@ def load_settings() -> Settings:
         http=HttpSettings(
             host=os.getenv("EDGE_API_HOST", "0.0.0.0"),
             port=_int_env("EDGE_API_PORT", "8000"),
+        ),
+        ai=AiSettings(
+            enabled=_bool_env("AI_ASSISTANT_ENABLED"),
+            groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
+            groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip(),
+            timeout=_float_env("GROQ_TIMEOUT", "20"),
+            confirmation_ttl_seconds=_int_env("AI_CONFIRMATION_TTL_SECONDS", "120"),
         ),
     )

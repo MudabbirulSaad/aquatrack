@@ -28,7 +28,7 @@ class MySqlDashboardReadRepository:
             analytics = cursor.fetchone()
 
             cursor.execute(
-                "SELECT temperature, water_level, timestamp FROM ("
+                "SELECT temperature, humidity, water_level, timestamp FROM ("
                 "SELECT * FROM sensor_logs ORDER BY timestamp DESC LIMIT 24"
                 ") as sub ORDER BY timestamp ASC"
             )

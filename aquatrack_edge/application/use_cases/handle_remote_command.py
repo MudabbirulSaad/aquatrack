@@ -89,6 +89,34 @@ class HandleRemoteCommand:
 
         return RemoteCommandResult("Unknown command", (text("Send /help for available AquaTrack commands."),))
 
+    def handle_authorized(self, message: str) -> RemoteCommandResult:
+        command, args = _split_command(message)
+        if command == "/status":
+            return self._status()
+        if command == "/settings":
+            return self._settings()
+        if command == "/incidents":
+            return self._incidents()
+        if command == "/history":
+            return self._history()
+        if command == "/manual":
+            return self._update_settings(manual_mode=True)
+        if command == "/auto":
+            return self._update_settings(manual_mode=False)
+        if command == "/led_on":
+            return self._update_settings(manual_mode=True, manual_led=True)
+        if command == "/led_off":
+            return self._update_settings(manual_mode=True, manual_led=False)
+        if command == "/buzzer_on":
+            return self._update_settings(manual_mode=True, manual_buzzer=True)
+        if command == "/buzzer_off":
+            return self._update_settings(manual_mode=True, manual_buzzer=False)
+        if command == "/set_temp":
+            return self._set_temp(args)
+        if command == "/set_water":
+            return self._set_water(args)
+        return RemoteCommandResult("Unknown command", (text("Send /help for available AquaTrack commands."),))
+
     def _approve(self, chat_id: str, args: list[str]) -> RemoteCommandResult:
         if not self._is_primary_admin(chat_id):
             return RemoteCommandResult("Approval blocked", (text("Only the primary admin can approve Telegram admins."),))
