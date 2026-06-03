@@ -11,7 +11,7 @@ interface Message {
   role: 'assistant' | 'user';
   text: string;
   confirmationId?: string | null;
-  reasoning?: string[];
+  reasoning?: string;
   streaming?: boolean;
 }
 
@@ -49,7 +49,7 @@ export const SystemChat: React.FC<SystemChatProps> = ({ currentTemp, currentWate
     setMessages(prev => [
       ...prev,
       userMsg,
-      { id: assistantMessageId, role: 'assistant', text: '', reasoning: [], streaming: true },
+      { id: assistantMessageId, role: 'assistant', text: '', reasoning: '', streaming: true },
     ]);
     setInput('');
     setPending(true);
@@ -64,7 +64,7 @@ export const SystemChat: React.FC<SystemChatProps> = ({ currentTemp, currentWate
           if (event.kind === 'reasoning') {
             return {
               ...message,
-              reasoning: [...(message.reasoning ?? []), event.message],
+              reasoning: `${message.reasoning ?? ''}${event.message}`,
             };
           }
 
@@ -156,15 +156,11 @@ export const SystemChat: React.FC<SystemChatProps> = ({ currentTemp, currentWate
                   ? 'bg-blue-600 text-white rounded-tr-none' 
                   : 'bg-[var(--card-muted)] text-[var(--foreground)] rounded-tl-none border border-[var(--border)]'
               }`}>
-                {msg.reasoning && msg.reasoning.length > 0 && (
+                {msg.reasoning && msg.reasoning.trim().length > 0 && (
                   <div className="mb-3 rounded-xl bg-black/5 dark:bg-white/5 border border-[var(--border)] px-3 py-2">
-                    <div className="text-[9px] font-black uppercase tracking-widest opacity-70 mb-1">Reasoning Trace</div>
-                    <div className="space-y-1">
-                      {msg.reasoning.map((line, index) => (
-                        <div key={`${line}-${index}`} className="text-[10px] opacity-80">
-                          {line}
-                        </div>
-                      ))}
+                    <div className="text-[9px] font-black uppercase tracking-widest opacity-70 mb-1">Model Reasoning</div>
+                    <div className="text-[10px] opacity-80 whitespace-pre-line">
+                      {msg.reasoning.trim()}
                     </div>
                   </div>
                 )}

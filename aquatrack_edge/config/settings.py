@@ -96,6 +96,7 @@ class AiSettings:
     groq_api_key: str
     groq_model: str
     timeout: float
+    reasoning_effort: str
     confirmation_ttl_seconds: int
 
 
@@ -151,6 +152,7 @@ def load_settings() -> Settings:
             groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
             groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip(),
             timeout=_float_env("GROQ_TIMEOUT", "20"),
+            reasoning_effort=os.getenv("GROQ_REASONING_EFFORT", "low").strip().lower(),
             confirmation_ttl_seconds=_int_env("AI_CONFIRMATION_TTL_SECONDS", "120"),
         ),
     )

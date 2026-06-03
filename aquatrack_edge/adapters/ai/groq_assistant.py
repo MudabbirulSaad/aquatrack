@@ -27,6 +27,8 @@ class GroqAssistant:
                 model=self.settings.groq_model,
                 temperature=0.2,
                 response_format={"type": "json_object"},
+                include_reasoning=True,
+                reasoning_effort=self.settings.reasoning_effort,
                 messages=_messages(context),
             )
         except (APIError, TimeoutError, json.JSONDecodeError) as exc:
@@ -43,21 +45,22 @@ class GroqAssistant:
             )
             return
 
-        yield AssistantModelStreamEvent("reasoning", "Reading live AquaTrack dashboard context.")
-        yield AssistantModelStreamEvent("reasoning", "Comparing current readings with configured thresholds.")
-        yield AssistantModelStreamEvent("reasoning", "Checking whether a safe AquaTrack action is needed.")
-
         try:
             client = Groq(api_key=self.settings.groq_api_key, timeout=self.settings.timeout)
             chunks = client.chat.completions.create(
                 model=self.settings.groq_model,
                 temperature=0.2,
                 response_format={"type": "json_object"},
+                include_reasoning=True,
+                reasoning_effort=self.settings.reasoning_effort,
                 messages=_messages(context),
                 stream=True,
             )
             content_parts = []
             for chunk in chunks:
+                reasoning = _chunk_reasoning(chunk)
+                if reasoning:
+                    yield AssistantModelStreamEvent("reasoning", reasoning)
                 content = _chunk_content(chunk)
                 if content:
                     content_parts.append(content)
@@ -160,3 +163,11 @@ def _chunk_content(chunk) -> str:
         return ""
     delta = getattr(choices[0], "delta", None)
     return getattr(delta, "content", None) or ""
+
+
+def _chunk_reasoning(chunk) -> str:
+    choices = getattr(chunk, "choices", None) or []
+    if not choices:
+        return ""
+    delta = getattr(choices[0], "delta", None)
+    return getattr(delta, "reasoning", None) or ""

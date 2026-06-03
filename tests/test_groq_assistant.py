@@ -36,6 +36,7 @@ def test_groq_assistant_uses_official_sdk(monkeypatch):
             groq_api_key="test-key",
             groq_model="openai/gpt-oss-120b",
             timeout=10,
+            reasoning_effort="low",
             confirmation_ttl_seconds=120,
         )
     )
@@ -76,6 +77,7 @@ def test_groq_assistant_context_keeps_current_values_authoritative(monkeypatch):
             groq_api_key="test-key",
             groq_model="openai/gpt-oss-120b",
             timeout=10,
+            reasoning_effort="low",
             confirmation_ttl_seconds=120,
         )
     )
@@ -126,8 +128,10 @@ def test_groq_assistant_stream_yields_safe_progress_and_final_reply(monkeypatch)
             assert kwargs["stream"] is True
             content = json.dumps({"message": "LED can be turned off.", "command": "/led_off"})
             return [
-                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=content[:20]))]),
-                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=content[20:]))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=None, reasoning="Checking"))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=None, reasoning=" command."))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=content[:20], reasoning=None))]),
+                SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=content[20:], reasoning=None))]),
             ]
 
     class FakeGroq:
@@ -141,6 +145,7 @@ def test_groq_assistant_stream_yields_safe_progress_and_final_reply(monkeypatch)
             groq_api_key="test-key",
             groq_model="openai/gpt-oss-120b",
             timeout=10,
+            reasoning_effort="low",
             confirmation_ttl_seconds=120,
         )
     )
@@ -148,6 +153,8 @@ def test_groq_assistant_stream_yields_safe_progress_and_final_reply(monkeypatch)
     events = list(assistant.stream(AssistantContext(surface="dashboard", user_message="turn led off")))
 
     assert events[0].kind == "reasoning"
+    assert events[0].message == "Checking"
+    assert events[1].message == " command."
     assert events[-1].kind == "final"
     assert events[-1].message == "LED can be turned off."
     assert events[-1].command == "/led_off"

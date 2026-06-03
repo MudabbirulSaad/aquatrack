@@ -118,7 +118,7 @@ class TelegramCommandBot:
                 parse_mode="MarkdownV2",
                 disable_web_page_preview=True,
             )
-            reasoning: list[str] = []
+            reasoning = ""
             body = "Thinking..."
             last_edit = 0.0
 
@@ -136,7 +136,7 @@ class TelegramCommandBot:
 
             for event in self.assistant.stream_telegram_message(chat_id, text):
                 if event.kind == "reasoning":
-                    reasoning.append(event.message)
+                    reasoning += event.message
                 elif event.kind == "delta":
                     body = f"{body if body != 'Thinking...' else ''}{event.message}"
                 elif event.kind in {"confirmation", "final", "error"}:
@@ -166,11 +166,10 @@ def run_telegram_command_bot() -> None:
     TelegramCommandBot(settings.telegram).run()
 
 
-def _render_assistant_stream_message(reasoning: list[str], body: str) -> str:
-    if not reasoning:
+def _render_assistant_stream_message(reasoning: str, body: str) -> str:
+    if not reasoning.strip():
         return body
-    lines = ["Reasoning trace"]
-    lines.extend(f"- {item}" for item in reasoning)
+    lines = ["Model reasoning", reasoning.strip()]
     lines.append("")
     lines.append(body)
     return "\n".join(lines)
