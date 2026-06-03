@@ -4,8 +4,9 @@ from multiprocessing import Process
 import uvicorn
 
 from aquatrack_edge.adapters.cloud.telegram_commands import run_telegram_command_bot
-from aquatrack_edge.application.controller import configure_logging, run_edge_controller
 from aquatrack_edge.config.settings import load_settings
+from aquatrack_edge.infrastructure.composition.edge_stack import build_edge_controller
+from aquatrack_edge.infrastructure.runtime.edge_controller import configure_logging
 
 
 logger = logging.getLogger("AquaTrack.Stack")
@@ -32,7 +33,7 @@ def run_edge_stack() -> None:
     logger.info("AquaTrack Telegram command adapter started.")
 
     try:
-        run_edge_controller()
+        build_edge_controller(load_settings()).run()
     finally:
         if api_process.is_alive():
             logger.info("Stopping AquaTrack HTTP adapter.")

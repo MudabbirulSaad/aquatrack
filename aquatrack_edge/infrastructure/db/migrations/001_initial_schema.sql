@@ -1,13 +1,3 @@
--- AquaTrack Database Schema
--- Version: 1.0
--- Description: Schema for storing sensor telemetry and system settings.
-
--- Create Database if not exists (Requires root or high-privilege user)
-CREATE DATABASE IF NOT EXISTS aqua_db;
-USE aqua_db;
-
--- 1. Sensor Logs Table
--- Stores time-series data from DHT11 and Water Level sensors.
 CREATE TABLE IF NOT EXISTS sensor_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     temperature FLOAT COMMENT 'Celsius',
@@ -16,8 +6,6 @@ CREATE TABLE IF NOT EXISTS sensor_logs (
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- 2. System Settings Table
--- Stores operational thresholds and manual override states.
 CREATE TABLE IF NOT EXISTS system_settings (
     id INT PRIMARY KEY,
     temp_min FLOAT DEFAULT 22.0,
@@ -33,8 +21,6 @@ CREATE TABLE IF NOT EXISTS system_settings (
     last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- 3. Incident Logs Table
--- Stores system events, alerts, and overrides.
 CREATE TABLE IF NOT EXISTS incident_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     type VARCHAR(50) NOT NULL COMMENT 'alert, system, hardware',
@@ -43,16 +29,12 @@ CREATE TABLE IF NOT EXISTS incident_logs (
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- 4. Telegram Admins Table
--- Stores chat IDs that are allowed to control the system remotely.
 CREATE TABLE IF NOT EXISTS telegram_admins (
     chat_id VARCHAR(64) PRIMARY KEY,
     approved_by VARCHAR(64) NOT NULL,
     approved_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- 5. Telegram Approval PINs Table
--- Stores short-lived approval challenges created by the primary admin.
 CREATE TABLE IF NOT EXISTS telegram_approval_pins (
     chat_id VARCHAR(64) PRIMARY KEY,
     pin VARCHAR(6) NOT NULL,
@@ -61,6 +43,5 @@ CREATE TABLE IF NOT EXISTS telegram_approval_pins (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- Initialize default settings row
-INSERT IGNORE INTO system_settings (id, temp_min, temp_max, chart_min, chart_max, water_threshold) 
+INSERT IGNORE INTO system_settings (id, temp_min, temp_max, chart_min, chart_max, water_threshold)
 VALUES (1, 22.0, 28.0, 20.0, 35.0, 100);
