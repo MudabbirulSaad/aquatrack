@@ -22,6 +22,7 @@ export default function Home() {
   const {
     snapshot,
     settings,
+    liveConnectionState,
     saving,
     updateSettings,
     setSettingsModalOpen,
@@ -49,7 +50,8 @@ export default function Home() {
     isWaterAlert,
     isCritical,
   } = status;
-  const displaySettings = settings;
+  const displaySettings = settings ?? snapshot.settings;
+  const liveConnected = liveConnectionState === 'connected';
 
   return (
     <main className="min-h-screen bg-[var(--background)] text-[var(--foreground)] font-sans p-4 md:p-8 transition-colors duration-300">
@@ -65,6 +67,11 @@ export default function Home() {
               <div className="flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full ${isCritical ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
                 {isCritical ? 'Alerts Active' : 'System Operational'}
+              </div>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
+              <div className={`flex items-center gap-2 ${liveConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                <span className={`w-2 h-2 rounded-full ${liveConnected ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`} />
+                MQTT {liveConnectionState}
               </div>
               <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
               <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
@@ -97,7 +104,7 @@ export default function Home() {
             unit="°C"
             icon={Thermometer}
             colorClass="text-rose-600"
-            subValue={`Target Range: ${displaySettings?.temp_min}° - ${displaySettings?.temp_max}°C`}
+            subValue={`Target Range: ${displaySettings?.temp_min ?? 20}° - ${displaySettings?.temp_max ?? 35}°C`}
             alert={isTempAlert}
             isOffline={dhtOffline}
           />

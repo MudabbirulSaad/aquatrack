@@ -25,6 +25,7 @@ services:
     restart: unless-stopped
     ports:
       - "1883:1883"
+      - "${MQTT_WS_PORT:-9001}:9001"
     volumes:
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
 
