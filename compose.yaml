@@ -1,0 +1,32 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: aquatrack-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: aqua_db
+      MYSQL_USER: tutoruser
+      MYSQL_PASSWORD: tutorpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - aquatrack_mysql_data:/var/lib/mysql
+      - ./aquatrack_edge/infrastructure/db/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -ututoruser -ptutorpassword --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: aquatrack-mqtt
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+volumes:
+  aquatrack_mysql_data:
