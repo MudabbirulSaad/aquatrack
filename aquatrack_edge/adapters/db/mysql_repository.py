@@ -38,6 +38,18 @@ class MySqlRepository:
     def ping(self) -> None:
         self.connection.ping()
 
+    def ensure_connected(self) -> None:
+        if self.connection is None or not self.connection.open:
+            self.close()
+            self.connect()
+            return
+
+        try:
+            self.connection.ping(reconnect=False)
+        except Exception:
+            self.close()
+            self.connect()
+
     def refresh(self) -> None:
         self.connection.commit()
 
