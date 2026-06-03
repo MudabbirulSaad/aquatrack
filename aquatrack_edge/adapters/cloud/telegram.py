@@ -21,7 +21,7 @@ class TelegramNotifier:
         return (
             self.settings.enabled
             and not is_placeholder_value(self.settings.bot_token)
-            and not is_placeholder_value(self.settings.chat_id)
+            and not is_placeholder_value(self.settings.primary_admin_chat_id)
         )
 
     def send_incident(self, incident_type: str, severity: str, message: str) -> bool:
@@ -40,7 +40,7 @@ class TelegramNotifier:
             _run_coroutine(
                 _send_message(
                     self.settings.bot_token,
-                    self.settings.chat_id,
+                    self.settings.primary_admin_chat_id,
                     format_incident_message(incident_type, severity, message),
                     self.settings.timeout,
                 ),

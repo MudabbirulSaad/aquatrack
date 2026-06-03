@@ -72,7 +72,7 @@ class MqttSettings:
 class TelegramSettings:
     enabled: bool
     bot_token: str
-    chat_id: str
+    primary_admin_chat_id: str
     timeout: float
 
 
@@ -123,7 +123,7 @@ def load_settings() -> Settings:
         telegram=TelegramSettings(
             enabled=_bool_env("TELEGRAM_ENABLED"),
             bot_token=os.getenv("TELEGRAM_BOT_TOKEN", "").strip(),
-            chat_id=os.getenv("TELEGRAM_CHAT_ID", "").strip(),
+            primary_admin_chat_id=os.getenv("TELEGRAM_PRIMARY_ADMIN_CHAT_ID", "").strip(),
             timeout=_float_env("TELEGRAM_TIMEOUT", "20"),
         ),
         thingspeak=ThingSpeakSettings(

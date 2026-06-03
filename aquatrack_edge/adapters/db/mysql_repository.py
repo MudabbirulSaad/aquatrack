@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from pathlib import Path
 
 import pymysql
@@ -20,6 +21,7 @@ class MySqlRepository:
     def connect(self):
         self.connection = pymysql.connect(**self.settings.connect_kwargs())
         self.cursor = self.connection.cursor()
+        self._ensure_telegram_access_tables()
         logger.info("Database connection established.")
         return self
 
@@ -173,6 +175,91 @@ class MySqlRepository:
             "INSERT INTO incident_logs (type, severity, message) VALUES (%s, %s, %s)",
             (incident_type, severity, message),
         )
+
+    def get_recent_incidents(self, limit: int = 5) -> list[dict]:
+        cursor = self.connection.cursor(pymysql.cursors.DictCursor)
+        try:
+            cursor.execute(
+                'SELECT type, severity, message, DATE_FORMAT(timestamp, "%H:%i:%S") as timestamp '
+                "FROM incident_logs ORDER BY timestamp DESC LIMIT %s",
+                (limit,),
+            )
+            return list(cursor.fetchall())
+        finally:
+            cursor.close()
+
+    def get_recent_history(self, limit: int = 5) -> list[dict]:
+        cursor = self.connection.cursor(pymysql.cursors.DictCursor)
+        try:
+            cursor.execute(
+                'SELECT temperature, humidity, water_level, DATE_FORMAT(timestamp, "%H:%i:%S") as timestamp '
+                "FROM sensor_logs ORDER BY timestamp DESC LIMIT %s",
+                (limit,),
+            )
+            return list(cursor.fetchall())
+        finally:
+            cursor.close()
+
+    def is_telegram_admin(self, chat_id: str) -> bool:
+        self.cursor.execute("SELECT 1 FROM telegram_admins WHERE chat_id = %s", (chat_id,))
+        return self.cursor.fetchone() is not None
+
+    def add_telegram_admin(self, chat_id: str, approved_by: str) -> None:
+        self.cursor.execute(
+            "INSERT INTO telegram_admins (chat_id, approved_by) VALUES (%s, %s) "
+            "ON DUPLICATE KEY UPDATE approved_by = VALUES(approved_by), approved_at = CURRENT_TIMESTAMP",
+            (chat_id, approved_by),
+        )
+        self.connection.commit()
+
+    def save_telegram_approval_pin(self, chat_id: str, pin: str, created_by: str, expires_at: datetime) -> None:
+        self.cursor.execute(
+            "INSERT INTO telegram_approval_pins (chat_id, pin, created_by, expires_at) VALUES (%s, %s, %s, %s) "
+            "ON DUPLICATE KEY UPDATE pin = VALUES(pin), created_by = VALUES(created_by), "
+            "expires_at = VALUES(expires_at), created_at = CURRENT_TIMESTAMP",
+            (chat_id, pin, created_by, expires_at),
+        )
+        self.connection.commit()
+
+    def consume_telegram_approval_pin(self, chat_id: str, pin: str, now: datetime) -> str | None:
+        self.cursor.execute(
+            "SELECT created_by FROM telegram_approval_pins WHERE chat_id = %s AND pin = %s AND expires_at >= %s",
+            (chat_id, pin, now),
+        )
+        row = self.cursor.fetchone()
+        if not row:
+            return None
+
+        self.cursor.execute("DELETE FROM telegram_approval_pins WHERE chat_id = %s", (chat_id,))
+        self.connection.commit()
+        return row[0]
+
+    def purge_expired_telegram_pins(self, now: datetime) -> None:
+        self.cursor.execute("DELETE FROM telegram_approval_pins WHERE expires_at < %s", (now,))
+        self.connection.commit()
+
+    def _ensure_telegram_access_tables(self) -> None:
+        self.cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS telegram_admins (
+                chat_id VARCHAR(64) PRIMARY KEY,
+                approved_by VARCHAR(64) NOT NULL,
+                approved_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB
+            """
+        )
+        self.cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS telegram_approval_pins (
+                chat_id VARCHAR(64) PRIMARY KEY,
+                pin VARCHAR(6) NOT NULL,
+                created_by VARCHAR(64) NOT NULL,
+                expires_at DATETIME NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB
+            """
+        )
+        self.connection.commit()
 
 def connect_database(settings: DatabaseSettings) -> MySqlRepository | None:
     try:

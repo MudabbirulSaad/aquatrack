@@ -43,6 +43,24 @@ CREATE TABLE IF NOT EXISTS incident_logs (
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
+-- 4. Telegram Admins Table
+-- Stores chat IDs that are allowed to control the system remotely.
+CREATE TABLE IF NOT EXISTS telegram_admins (
+    chat_id VARCHAR(64) PRIMARY KEY,
+    approved_by VARCHAR(64) NOT NULL,
+    approved_at DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- 5. Telegram Approval PINs Table
+-- Stores short-lived approval challenges created by the primary admin.
+CREATE TABLE IF NOT EXISTS telegram_approval_pins (
+    chat_id VARCHAR(64) PRIMARY KEY,
+    pin VARCHAR(6) NOT NULL,
+    created_by VARCHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 -- Initialize default settings row
 INSERT IGNORE INTO system_settings (id, temp_min, temp_max, chart_min, chart_max, water_threshold) 
 VALUES (1, 22.0, 28.0, 20.0, 35.0, 100);
