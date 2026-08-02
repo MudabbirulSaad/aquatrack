@@ -75,7 +75,7 @@ export default function Home() {
               </div>
               <span className="hidden sm:inline text-slate-300 dark:text-slate-700">|</span>
               <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                Mudabbir #105281389
+                Mudabbirul Saad
               </div>
             </div>
           </div>
